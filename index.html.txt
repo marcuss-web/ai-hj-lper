@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Lektiehjælper</title>
+    <style>
+        body { font-family: system-ui; background: #f0f4f8; padding: 2rem; max-width: 1000px; margin: 0 auto; }
+        .card { background: white; border-radius: 20px; padding: 1.5rem; margin-bottom: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        textarea, input { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; margin: 10px 0; font-size: 1rem; }
+        button { background: #1e4a6b; color: white; border: none; padding: 10px 20px; border-radius: 30px; cursor: pointer; font-size: 1rem; }
+        button:hover { background: #0f3a54; }
+        .output { background: #f8fafc; padding: 1rem; border-radius: 10px; margin-top: 1rem; white-space: pre-wrap; line-height: 1.5; }
+        .tab { display: inline-block; padding: 10px 20px; cursor: pointer; background: white; border-radius: 30px; margin-right: 5px; margin-bottom: 10px; }
+        .tab.active { background: #1e4a6b; color: white; }
+        .content { display: none; }
+        .content.active { display: block; }
+        h1 { color: #1e4a6b; }
+        .status { font-size: 0.8rem; color: #10b981; margin-bottom: 1rem; }
+    </style>
+</head>
+<body>
+    <h1>🤖 AI Lektiehjælper</h1>
+    <div class="status">✅ Forbundet til Groq AI (gratis)</div>
+    
+    <div>
+        <span class="tab active" onclick="showTab('explain')">📖 Trin-for-trin</span>
+        <span class="tab" onclick="showTab('grammar')">✍️ Grammatik</span>
+        <span class="tab" onclick="showTab('summary')">📝 Opsummering</span>
+        <span class="tab" onclick="showTab('dictionary')">📕 Ordbog</span>
+    </div>
+    
+    <div id="explain" class="content active">
+        <div class="card">
+            <h3>🔍 Hvad skal du løse?</h3>
+            <textarea id="explainInput" rows="3" placeholder="F.eks: Hvordan finder man 25% af 200?"></textarea>
+            <button onclick="callAPI('explain')">Få forklaring</button>
+            <div id="explainOutput" class="output">✨ Din AI-forklaring kommer her...</div>
+        </div>
+    </div>
+    
+    <div id="grammar" class="content">
+        <div class="card">
+            <h3>✍️ Skriv en sætning på dansk</h3>
+            <textarea id="grammarInput" rows="3" placeholder="F.eks: Mig og min ven gik en tur i parken"></textarea>
+            <button onclick="callAPI('grammar')">Tjek grammatik</button>
+            <div id="grammarOutput" class="output">📖 AI retter og forklarer...</div>
+        </div>
+    </div>
+    
+    <div id="summary" class="content">
+        <div class="card">
+            <h3>📄 Indsæt en lang tekst</h3>
+            <textarea id="summaryInput" rows="4" placeholder="Kopier en artikel eller et kapitel her..."></textarea>
+            <button onclick="callAPI('summary')">Opsummer med AI</button>
+            <div id="summaryOutput" class="output">📌 AI-opsummering vises her...</div>
+        </div>
+    </div>
+    
+    <div id="dictionary" class="content">
+        <div class="card">
+            <h3>🔍 AI-ordbog</h3>
+            <input type="text" id="dictionaryInput" placeholder="Skriv et ord (f.eks: svømme, demokrati, løber)">
+            <button onclick="callAPI('dictionary')">Slå op med AI</button>
+            <div id="dictionaryOutput" class="output">✨ Ordklasse, tidsform og eksempel vises her...</div>
+        </div>
+    </div>
+
+    <script>
+        const BACKEND = 'http://localhost:3001';
+        
+        async function callAPI(type) {
+            let inputId, outputId, endpoint, payload;
+            if (type === 'explain') {
+                inputId = 'explainInput';
+                outputId = 'explainOutput';
+                endpoint = '/api/explain';
+                payload = { opgave: document.getElementById(inputId).value };
+            } else if (type === 'grammar') {
+                inputId = 'grammarInput';
+                outputId = 'grammarOutput';
+                endpoint = '/api/grammar';
+                payload = { tekst: document.getElementById(inputId).value };
+            } else if (type === 'summary') {
+                inputId = 'summaryInput';
+                outputId = 'summaryOutput';
+                endpoint = '/api/summarize';
+                payload = { tekst: document.getElementById(inputId).value };
+            } else if (type === 'dictionary') {
+                inputId = 'dictionaryInput';
+                outputId = 'dictionaryOutput';
+                endpoint = '/api/dictionary';
+                payload = { ord: document.getElementById(inputId).value };
+            }
+            
+            const inputValue = document.getElementById(inputId).value;
+            if (!inputValue) {
+                document.getElementById(outputId).innerHTML = '⚠️ Indsæt noget først!';
+                return;
+            }
+            
+            document.getElementById(outputId).innerHTML = '<span style="color: #10b981;">⏳ AI tænker...</span>';
+            
+            try {
+                const response = await fetch(BACKEND + endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                
+                if (type === 'dictionary') {
+                    document.getElementById(outputId).innerHTML = `
+                        <strong>📌 Ordklasse:</strong> ${data.wordClass || 'Ukendt'}<br>
+                        <strong>⏱️ Tidsform:</strong> ${data.tense || 'Ikke relevant'}<br>
+                        <strong>🌍 Sprog:</strong> ${data.language || 'Ukendt'}<br>
+                        ${data.conjugation ? `<strong>🔄 Bøjning:</strong> ${data.conjugation}<br>` : ''}
+                        <strong>💡 Eksempel:</strong> "${data.example || 'Ingen eksempel fundet'}"
+                    `;
+                } else {
+                    document.getElementById(outputId).innerHTML = data.svar || data.fejl || 'Der skete en fejl. Prøv igen.';
+                }
+            } catch(error) {
+                document.getElementById(outputId).innerHTML = '❌ Fejl: Kan ikke forbinde til serveren. Tjek at serveren kører (npm start i backend-mappen).';
+            }
+        }
+        
+        function showTab(tab) {
+            document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            event.target.classList.add('active');
+        }
+    </script>
+</body>
+</html>
